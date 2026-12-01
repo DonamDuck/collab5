@@ -7,6 +7,9 @@ import { BlockSections } from "./BlockSections";
 import { RevealList } from "./RevealList";
 import type { DraftNotes } from "@/lib/autoDraftLocal";
 
+/** 「함께한 콜라보」를 활동보다 위에 두는 소개서(대표 지정). */
+const COLLAB_FIRST_SLUGS = new Set(["jansaenggak"]);
+
 // 소개서 본문 — /m 상세와 /preview 데모가 공유하는 단일 렌더.
 export function MakerArticle({ maker, isOwner, logoUrl, readOnly, draftNotes }: {
   maker: Maker; isOwner: boolean; logoUrl?: string;
@@ -14,6 +17,85 @@ export function MakerArticle({ maker, isOwner, logoUrl, readOnly, draftNotes }: 
   /** 초안 페이지(자동 만들기, 10-06)일 때만 — 항목마다 collab5가 «어떻게 썼는지» 남긴 메모. 게시하면 사라진다 */
   draftNotes?: DraftNotes;
 }) {
+  // 🆕12-01 대표 — 콜라보가 더 강조되면 좋을 브랜드는 「함께한 콜라보」를 ② 자리로 올리고 활동을 ④로 내린다.
+  //   지금은 잔생각 한 곳뿐이라 주소로 고른다. 더 늘면 brands에 칸을 만들어 옮긴다.
+  const collabFirst = COLLAB_FIRST_SLUGS.has(maker.slug);
+  /* ② 우리는 이런 일을 하고 있습니다 — activities */
+  const activitiesSection = maker.activities.length > 0 && (
+        <Section title="우리는 이런 일을 하고 있어요">
+          {/* 🆕08-10 상한 5→30. RevealList가 5건씩 끊어 보여준다 —
+              ⚠️여기서 `.slice()`로 자르면 안 된다(검색엔진·인쇄가 같이 깨진다, RevealList 머리말 참조). */}
+          <RevealList kind="activity" label="활동">
+            {maker.activities.map((a, i) => (
+              <div key={i} className="print:break-inside-avoid">
+                <ItemLabel kind="활동" index={i} total={maker.activities.length} />
+                {(a.title || a.link) && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    {a.title && (
+                      <p className="text-[18px] font-semibold leading-snug text-ink">{a.title}</p>
+                    )}
+                    {a.link && (
+                      <a href={normalizeUrl(a.link)} target="_blank" rel="noopener noreferrer nofollow"
+                        className="inline-flex items-center gap-0.5 text-[14px] font-medium text-primary-on underline underline-offset-2 print:hidden">
+                        아티클 보기
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                      </a>
+                    )}
+                  </div>
+                )}
+                {a.desc && (
+                  // ⚠️ whitespace-pre-line — 폼이 textarea(멀티라인)라 줄바꿈·빈 줄로 문단을 나눠 쓰는데,
+                  //    이게 없으면 **전부 한 문단으로 뭉개진다**(대표 제보 07-29). 소개서의 다른 장문 필드
+                  //    (자세히소개·시작이야기·협업/파트너 서술·콜라보 내용)는 전부 갖고 있었고 활동만 빠져 있었다.
+                  <p className="mt-1 whitespace-pre-line text-[16px] leading-relaxed text-mute">{a.desc}</p>
+                )}
+                <DraftNote notes={draftNotes?.activities[i]} />
+                {a.photos.length > 0 && (
+                  <div className="mt-3 max-w-[460px] print:mx-auto">
+                    <PhotoSlider photos={a.photos} sources={maker.photoSources} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </RevealList>
+        </Section>
+      );
+  /* ④ 함께한 콜라보 — collabHistory */
+  const collabSection = maker.collabHistory.length > 0 && (
+        <Section title="함께한 콜라보">
+          {/* 🆕08-10 상한 5→30 — 활동 섹션과 같은 규칙(RevealList 머리말 참조) */}
+          <RevealList kind="collab" label="콜라보">
+            {maker.collabHistory.map((h, i) => (
+              <div key={i} className="print:break-inside-avoid">
+                <ItemLabel kind="콜라보" index={i} total={maker.collabHistory.length} />
+                {/* 제목·타입·연도 한 줄, 그 오른쪽에 밑줄 텍스트 '아티클 보기'(헤더가 주인공, 링크는 가벼운 액센트) */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <p className="text-[16px] text-body">
+                    <span className="font-semibold text-ink">{h.partner}</span>
+                    {h.types.length > 0 && <span className="text-mute"> · {h.types.join("·")}</span>}
+                    {h.year && <span className="text-mute"> · {h.year}</span>}
+                  </p>
+                  {h.link && (
+                    <a href={normalizeUrl(h.link)} target="_blank" rel="noopener noreferrer nofollow"
+                      className="inline-flex items-center gap-0.5 text-[14px] font-medium text-primary-on underline underline-offset-2 print:hidden">
+                      아티클 보기
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                    </a>
+                  )}
+                </div>
+                {h.desc && <p className="mt-0.5 whitespace-pre-line text-[15px] leading-relaxed text-mute">{h.desc}</p>}
+                <DraftNote notes={draftNotes?.collabs[i]} />
+                {h.photos.length > 0 && (
+                  <div className="mt-3 max-w-[460px] print:mx-auto">
+                    <PhotoSlider photos={h.photos} sources={maker.photoSources} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </RevealList>
+        </Section>
+      );
+
   return (
     <>
       {/* ── 상단 요약 카드 — 로고+정체성 + 신뢰정보 박스 ── */}
@@ -70,46 +152,7 @@ export function MakerArticle({ maker, isOwner, logoUrl, readOnly, draftNotes }: 
         </Section>
       )}
 
-      {/* ② 우리는 이런 일을 하고 있습니다 — activities */}
-      {maker.activities.length > 0 && (
-        <Section title="우리는 이런 일을 하고 있어요">
-          {/* 🆕08-10 상한 5→30. RevealList가 5건씩 끊어 보여준다 —
-              ⚠️여기서 `.slice()`로 자르면 안 된다(검색엔진·인쇄가 같이 깨진다, RevealList 머리말 참조). */}
-          <RevealList kind="activity" label="활동">
-            {maker.activities.map((a, i) => (
-              <div key={i} className="print:break-inside-avoid">
-                <ItemLabel kind="활동" index={i} total={maker.activities.length} />
-                {(a.title || a.link) && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    {a.title && (
-                      <p className="text-[18px] font-semibold leading-snug text-ink">{a.title}</p>
-                    )}
-                    {a.link && (
-                      <a href={normalizeUrl(a.link)} target="_blank" rel="noopener noreferrer nofollow"
-                        className="inline-flex items-center gap-0.5 text-[14px] font-medium text-primary-on underline underline-offset-2 print:hidden">
-                        아티클 보기
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-                      </a>
-                    )}
-                  </div>
-                )}
-                {a.desc && (
-                  // ⚠️ whitespace-pre-line — 폼이 textarea(멀티라인)라 줄바꿈·빈 줄로 문단을 나눠 쓰는데,
-                  //    이게 없으면 **전부 한 문단으로 뭉개진다**(대표 제보 07-29). 소개서의 다른 장문 필드
-                  //    (자세히소개·시작이야기·협업/파트너 서술·콜라보 내용)는 전부 갖고 있었고 활동만 빠져 있었다.
-                  <p className="mt-1 whitespace-pre-line text-[16px] leading-relaxed text-mute">{a.desc}</p>
-                )}
-                <DraftNote notes={draftNotes?.activities[i]} />
-                {a.photos.length > 0 && (
-                  <div className="mt-3 max-w-[460px] print:mx-auto">
-                    <PhotoSlider photos={a.photos} sources={maker.photoSources} />
-                  </div>
-                )}
-              </div>
-            ))}
-          </RevealList>
-        </Section>
-      )}
+      {collabFirst ? collabSection : activitiesSection}
 
       {/* ③ 우리 브랜드의 시작 — story */}
       {maker.story && (
@@ -120,41 +163,7 @@ export function MakerArticle({ maker, isOwner, logoUrl, readOnly, draftNotes }: 
         </Section>
       )}
 
-      {/* ④ 함께한 콜라보 — collabHistory */}
-      {maker.collabHistory.length > 0 && (
-        <Section title="함께한 콜라보">
-          {/* 🆕08-10 상한 5→30 — 활동 섹션과 같은 규칙(RevealList 머리말 참조) */}
-          <RevealList kind="collab" label="콜라보">
-            {maker.collabHistory.map((h, i) => (
-              <div key={i} className="print:break-inside-avoid">
-                <ItemLabel kind="콜라보" index={i} total={maker.collabHistory.length} />
-                {/* 제목·타입·연도 한 줄, 그 오른쪽에 밑줄 텍스트 '아티클 보기'(헤더가 주인공, 링크는 가벼운 액센트) */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <p className="text-[16px] text-body">
-                    <span className="font-semibold text-ink">{h.partner}</span>
-                    {h.types.length > 0 && <span className="text-mute"> · {h.types.join("·")}</span>}
-                    {h.year && <span className="text-mute"> · {h.year}</span>}
-                  </p>
-                  {h.link && (
-                    <a href={normalizeUrl(h.link)} target="_blank" rel="noopener noreferrer nofollow"
-                      className="inline-flex items-center gap-0.5 text-[14px] font-medium text-primary-on underline underline-offset-2 print:hidden">
-                      아티클 보기
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-                    </a>
-                  )}
-                </div>
-                {h.desc && <p className="mt-0.5 whitespace-pre-line text-[15px] leading-relaxed text-mute">{h.desc}</p>}
-                <DraftNote notes={draftNotes?.collabs[i]} />
-                {h.photos.length > 0 && (
-                  <div className="mt-3 max-w-[460px] print:mx-auto">
-                    <PhotoSlider photos={h.photos} sources={maker.photoSources} />
-                  </div>
-                )}
-              </div>
-            ))}
-          </RevealList>
-        </Section>
-      )}
+      {collabFirst ? activitiesSection : collabSection}
 
       {/* 「제공할 수 있어요」 — **콜라보 이력 바로 뒤**(08-12 대표 지시).
           "이런 걸 해왔고 → 이런 걸 해드릴 수 있어요"가 증거→제안 순서라 활동 뒤보다 설득력이 있다.
